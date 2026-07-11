@@ -631,7 +631,7 @@ class InstallerController extends AbstractActionController
     public function makeButtonForACLAction(InstModule $mod)
     {
         $dirModule = $this->InstallerTable->getRegistryEntry($mod->modId, "mod_directory");
-        $ModulePath = OEGlobalsBag::getInstance()->getSrcDir() . "/../" . OEGlobalsBag::getInstance()->get('baseModDir') . "zend_modules/module/" . $dirModule->modDirectory;
+        $ModulePath = $this->getModulePath($dirModule->modDirectory, $dirModule->type);
         $sqldir = $ModulePath . "/acl";
         $mod->acl_action = "";
 
@@ -652,6 +652,19 @@ class InstallerController extends AbstractActionController
             }
         }
         return $mod;
+    }
+
+    /**
+     * Resolve a module's filesystem path from its registered module type.
+     */
+    private function getModulePath(string $modDirectory, int $modType): string
+    {
+        $globals = OEGlobalsBag::getInstance();
+        $moduleDirectory = $modType == InstModuleTable::MODULE_TYPE_CUSTOM
+            ? $globals->getString('customModDir') . '/'
+            : $globals->getString('zendModDir') . '/module/';
+
+        return $globals->getSrcDir() . '/../' . $globals->getString('baseModDir') . $moduleDirectory . $modDirectory;
     }
 
     /**
@@ -774,7 +787,7 @@ class InstallerController extends AbstractActionController
     public function InstallModuleACL($modId = '')
     {
         $Module = $this->InstallerTable->getRegistryEntry($modId, "mod_directory");
-        $modDir = OEGlobalsBag::getInstance()->getSrcDir() . "/../" . OEGlobalsBag::getInstance()->get('baseModDir') . "zend_modules/module/" . $Module->modDirectory;
+        $modDir = $this->getModulePath($Module->modDirectory, $Module->type);
         $div = [];
         if (file_exists($modDir . "/acl/acl_setup.php") && (!isset($Module->acl_version) || $Module->acl_version === '')) {
             // Pass a variable, so below scripts can not be run on their own
