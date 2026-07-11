@@ -19,6 +19,7 @@ use Lcobucci\Clock\FrozenClock;
 use OpenEMR\Common\Logging\Audit\SinkInterface;
 use OpenEMR\Common\Logging\AuditConfig;
 use OpenEMR\Common\Logging\BreakglassCheckerInterface;
+use OpenEMR\Common\Logging\EventCategory;
 use OpenEMR\Common\Logging\EventAuditLogger;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -669,6 +670,57 @@ final class EventAuditLoggerTest extends TestCase
 
         // Test passes if no exceptions are thrown
         $this->addToAssertionCount(1);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function auditSqlEventTableProvider(): iterable
+    {
+        yield 'mapped form table' => [
+            'INSERT INTO form_vitals (pid) VALUES (1)',
+            'Vitals',
+        ];
+        yield 'unmapped form table' => [
+            'INSERT INTO form_custom (pid) VALUES (1)',
+            'Encounter Form',
+        ];
+        yield 'normal mapped table' => [
+            'INSERT INTO billing (pid) VALUES (1)',
+            'Billing',
+        ];
+    }
+
+    #[DataProvider('auditSqlEventTableProvider')]
+    public function testAuditSQLEventUsesSpecificTableCategoryBeforeFormFallback(
+        string $statement,
+        string $expectedCategory,
+    ): void {
+        $config = new AuditConfig(
+            enabled: true,
+            forceBreakglass: false,
+            queryEvents: true,
+            httpRequestEvents: true,
+            enabledEventTypes: [EventCategory::PatientRecord],
+        );
+        $loggerMock = $this->getMockBuilder(EventAuditLogger::class)
+            ->onlyMethods(['recordLogItem'])
+            ->setConstructorArgs($this->getLoggerConstructorArgs(config: $config))
+            ->getMock();
+
+        $loggerMock->expects($this->once())
+            ->method('recordLogItem')
+            ->with(
+                1,
+                'patient-record-insert',
+                'testuser',
+                'testprovider',
+                $statement,
+                0,
+                $expectedCategory,
+            );
+
+        $loggerMock->auditSQLEvent($statement, true);
     }
 
     /**

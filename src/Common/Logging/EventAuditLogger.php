@@ -491,16 +491,19 @@ class EventAuditLogger implements AuditLoggerInterface
             }
         }
 
+        $matchedTable = null;
         foreach (self::LOG_TABLES as $table => $eventCategoryMatch) {
             if (str_contains($truncated_sql, $table)) {
                 $eventCategory = $eventCategoryMatch;
                 $category = $this->eventCategoryFinder($comments, $eventCategory->value, $table);
-                break;
-            } elseif (str_contains($truncated_sql, "form_")) {
-                $eventCategory = EventCategory::PatientRecord;
-                $category = $this->eventCategoryFinder($comments, $eventCategory->value, $table);
+                $matchedTable = $table;
                 break;
             }
+        }
+
+        if ($matchedTable === null && str_contains($truncated_sql, "form_")) {
+            $eventCategory = EventCategory::PatientRecord;
+            $category = $this->eventCategoryFinder($comments, $eventCategory->value, 'form_');
         }
 
         // Now that we know _what_ to log, check _if_ it should be logged
